@@ -33,10 +33,15 @@ Altare is the best **free + no-credit-card + always-on** alternative found for t
    console also asks to link Discord, do that too; the free server does not start until the
    verification gates are complete.
 3. A GitHub repo with this code:
-   - Public: **`rpush3976-rgb/SOMU-MOVIE`** (branch `master`) — easiest, no GitHub App needed.
-     Because the public repo has no token file, you must set `TELEGRAM_BOT_TOKEN` in Altare.
+   - **Altare-ready public repo (easiest): `rpush3976-rgb/SOMU-MOVIE-ALTARE`** (branch `master`)
+     — contains only the Python web app + bot, with no `package.json`, so Altare auto-detects
+     Python. Paste `rpush3976-rgb/SOMU-MOVIE-ALTARE` into **"Or deploy any public repository"**.
+   - Or the full public repo: **`rpush3976-rgb/SOMU-MOVIE`** (branch `master`) — also works, but
+     override the runtime to Python if Altare picks Node because of `package.json`.
    - Or private: **`rpush3976-rgb/SOMU-MOVIE-APP`** (branch `master`) — connect the Altare GitHub
      App so it can read the repo.
+
+   Because public repos have no token file, you must set `TELEGRAM_BOT_TOKEN` in Altare.
 4. A **valid Telegram bot token** from @BotFather (`TELEGRAM_BOT_TOKEN`). If the bot is optional
    right now, deploy the website first and add the token later.
 
@@ -45,18 +50,26 @@ Altare is the best **free + no-credit-card + always-on** alternative found for t
 ## 2. Create the app
 
 1. Open <https://console.altare.gg/apps/new> → **New app**.
-2. Choose **GitHub repository**:
-   - For the public repo, paste `https://github.com/rpush3976-rgb/SOMU-MOVIE` (or connect GitHub
-     and pick it).
-   - For the private repo, **Connect GitHub** → install the Altare GitHub App → pick
-     `SOMU-MOVIE-APP`.
-3. Branch: **`master`**.
-4. In **Check Build and run**, the repo has both `package.json` and Python files, so autodetection
-   may pick Node.js. **Override it to Python** with these exact values:
+2. On the template screen, find **"Or deploy any public repository"** and paste:
+
+   ```
+   rpush3976-rgb/SOMU-MOVIE-ALTARE
+   ```
+
+   (or `https://github.com/rpush3976-rgb/SOMU-MOVIE-ALTARE`). For the private repo instead,
+   **Connect GitHub** → install the Altare GitHub App → pick `SOMU-MOVIE-APP`.
+3. **Region check before Continue:** the bottom bar on this screen shows the selected location
+   and size, e.g. `Los Angeles, United States – 4 GiB · 125% · 15 GiB`. **Change it to an Asian
+   region** — **Singapore** if offered, otherwise **Bangkok** or **Jakarta**. If it is stuck on
+   Los Angeles / any US or EU location, do **not** create the app (MovieBox returns `440`).
+4. Continue → **Check Build and run**. Branch: **`master`**. For the Altare-ready repo Altare
+   should auto-detect **Python**; verify these exact values (and if it picked Node.js, override to
+   Python — the full `SOMU-MOVIE` repo has both `package.json` and Python files):
 
    | Field | Value |
    | --- | --- |
-   | Runtime | **Python 3.12** (`.python-version` is `3.12.3`; 3.13/3.14 also work) |
+   | Runtime | **Python 3.12** or **3.13** (`.python-version` is `3.12.3`) |
+   | Branch | `master` |
    | Root directory | `/` |
    | Install command | `pip install -r requirements.txt` |
    | Build command | *(leave empty)* |
