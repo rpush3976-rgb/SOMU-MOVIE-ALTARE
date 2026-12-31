@@ -9,7 +9,8 @@ Environment variables:
     PORT                     HTTP port (default 8090)
     HOST                     bind address (default 0.0.0.0 when PORT is set, else 127.0.0.1)
     TELEGRAM_BOT_TOKEN       enables the Telegram bot (long polling) in a background thread
-    PUBLIC_URL               public origin for Web App / stream links (auto on Render/Vercel)
+    PUBLIC_URL               public origin for Web App / stream links (auto on Altare/Render/Vercel)
+    ALTARE_URL               set automatically by Altare -> used when PUBLIC_URL is not set
     RENDER_EXTERNAL_URL      set automatically by Render -> keep-alive pings every 10 min
     SOMU_DISABLE_BOT=1       run only the web server
     TELEGRAM_WEBHOOK=1       do not start polling (use /api/telegram webhook instead)

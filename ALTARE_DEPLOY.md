@@ -98,7 +98,7 @@ Open the app → **Variables** (or Environment) and add:
 | `TELEGRAM_BOT_TOKEN` | your BotFather token (mark as secret) |
 | `STREAM_RELAY_URL` | `https://somu-moviebox.vercel.app` |
 | `HOST` | `0.0.0.0` (optional; the app already binds `0.0.0.0` when `PORT` is set) |
-| `PUBLIC_URL` | `https://<your-app>.go.altare.global` — add it after step 4 when you know the URL |
+| `PUBLIC_URL` | *(optional)* Altare sets `ALTARE_URL` automatically and the app now uses it when `PUBLIC_URL` is empty. Set it only if the button opens the wrong address — value: your console URL, e.g. `https://<name>-<short>.go.altare.global` |
 
 Do **not** set `SOMU_DISABLE_BOT=1`, `TELEGRAM_WEBHOOK=1`, or `PORT`.
 `SOMU_KEEPALIVE` / `KEEPALIVE` are not needed — Altare apps never sleep.
@@ -110,30 +110,29 @@ Saving variables triggers a redeploy.
 
 ---
 
-## 4. Set `PUBLIC_URL` after the first deploy
+## 4. Find your app URL (`PUBLIC_URL` is now optional)
 
-1. Open the app → **Domains / Network**. The default address looks like:
+Altare injects **`ALTARE_URL`** (your app's real HTTPS address) into every app, and the latest
+code uses it automatically — so `PUBLIC_URL` is no longer required.
+
+1. Open the app → **Network**. The default address is `<app-name>.go.altare.global`; if that name
+   was already taken on Altare, a short random ending is added, like
+   `https://somu-movie-box-a1b2.go.altare.global`.
+2. Copy the exact HTTPS origin (no trailing slash) — you need it only to open/test the site.
+3. If the Telegram **Watch Online** button still opens `127.0.0.1`, add the variable manually:
 
    ```
-   https://somu-movie-box.go.altare.global
+   PUBLIC_URL=https://<exact-address-from-network-page>
    ```
 
-2. Copy the exact HTTPS origin (no trailing slash).
-3. Add/update the variable:
-
-   ```
-   PUBLIC_URL=https://somu-movie-box.go.altare.global
-   ```
-
-4. Save (redeploy). This makes the Telegram bot's Web App buttons and fallback stream links point
-   at Altare instead of `127.0.0.1`.
+4. Save (redeploy).
 
 ---
 
 ## 5. Verify
 
 ```bash
-URL=https://somu-movie-box.go.altare.global
+URL=https://<your-app-address>.go.altare.global   # copy from Network page
 
 curl -sS "$URL/api/health"
 # Expect: ok:true, release:"2026-12-31.1", streamRelay:"https://somu-moviebox.vercel.app",
@@ -164,7 +163,7 @@ Then on your phone:
 | Search/play returns `440` / `Service not available in current region` | App is in a blocked region (US / EU / Hong Kong / Amsterdam). Delete the app and recreate it in **Singapore / Bangkok / Jakarta**. |
 | App crashes / port error on start | Do not set `PORT` yourself; Altare injects it and `py/app.py` reads it. Ensure Start command is `python py/app.py`. |
 | `bot.configured: false` in `/api/health` | `TELEGRAM_BOT_TOKEN` is missing or the token is invalid (old local token returns 401 — get a fresh one from @BotFather). |
-| Telegram Web App button opens `127.0.0.1` | Set `PUBLIC_URL` to the `https://<app>.go.altare.global` URL and redeploy. |
+| Telegram Web App button opens `127.0.0.1` | Update to the latest repo (it reads Altare's automatic `ALTARE_URL`) and redeploy. If it still fails, set `PUBLIC_URL` to the exact URL shown on the app's **Network** page and redeploy. |
 | Console says hosting locked / app won't start | Complete phone verification in the Altare mobile app and link Discord if asked. Free hosting needs both gates until the first purchase. |
 | Deployment disappears / node outage | Altare is a young platform. Push any commit (or click Redeploy) to rebuild; keep Render as the fallback. |
 

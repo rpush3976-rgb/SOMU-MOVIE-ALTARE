@@ -120,7 +120,7 @@ def public_base():
     p = (os.environ.get('PUBLIC_URL') or '').strip()
     if p:
         return p.rstrip('/')
-    for name in ('VERCEL_PROJECT_PRODUCTION_URL', 'VERCEL_URL', 'RENDER_EXTERNAL_URL'):
+    for name in ('ALTARE_URL', 'VERCEL_PROJECT_PRODUCTION_URL', 'VERCEL_URL', 'RENDER_EXTERNAL_URL'):
         v = (os.environ.get(name) or '').strip()
         if v:
             if '://' not in v:
