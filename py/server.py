@@ -315,10 +315,11 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if pathname == '/health':
                 relay = (os.environ.get('STREAM_RELAY_URL') or DEFAULT_STREAM_RELAY).strip().rstrip('/')
-                payload = {'ok': True, 'service': 'somu-movie-box', 'release': '2026-12-31.1',
+                payload = {'ok': True, 'service': 'somu-movie-box', 'release': '2026-12-31.2',
                            'streamRelay': relay}
                 try:
                     import bot as _bot
+                    payload['publicUrl'] = _bot.public_base()
                     st = _bot.get_status()
                     last_poll = st.get('last_poll_at')
                     payload['bot'] = {

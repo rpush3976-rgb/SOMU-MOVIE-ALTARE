@@ -98,7 +98,13 @@ Open the app → **Variables** (or Environment) and add:
 | `TELEGRAM_BOT_TOKEN` | your BotFather token (mark as secret) |
 | `STREAM_RELAY_URL` | `https://somu-moviebox.vercel.app` |
 | `HOST` | `0.0.0.0` (optional; the app already binds `0.0.0.0` when `PORT` is set) |
-| `PUBLIC_URL` | *(optional)* Altare sets `ALTARE_URL` automatically and the app now uses it when `PUBLIC_URL` is empty. Set it only if the button opens the wrong address — value: your console URL, e.g. `https://<name>-<short>.go.altare.global` |
+| `PUBLIC_URL` | **recommended** — your exact app HTTPS origin from the **Network** page, e.g. `https://<name>-<short>.go.altare.global` (Altare also sets `ALTARE_URL` automatically; an explicit `PUBLIC_URL` always wins and prevents old URLs) |
+
+**Telegram BotFather (one time, required for Web App buttons):** open **@BotFather** →
+`/mybots` → **@somumovieboxbot** → **Bot Settings** → **Domain** (or send `/setdomain`) → set
+the host from your Altare URL, e.g. `server-m-bm8f.go.altare.global` (no `https://`). Without
+this Telegram may reject the Web App button with "Bot domain invalid". The bot also updates its
+persistent **Menu** button to the current URL on every start.
 
 Do **not** set `SOMU_DISABLE_BOT=1`, `TELEGRAM_WEBHOOK=1`, or `PORT`.
 `SOMU_KEEPALIVE` / `KEEPALIVE` are not needed — Altare apps never sleep.
@@ -135,7 +141,7 @@ code uses it automatically — so `PUBLIC_URL` is no longer required.
 URL=https://<your-app-address>.go.altare.global   # copy from Network page
 
 curl -sS "$URL/api/health"
-# Expect: ok:true, release:"2026-12-31.1", streamRelay:"https://somu-moviebox.vercel.app",
+# Expect: ok:true, release:"2026-12-31.2", streamRelay:"https://somu-moviebox.vercel.app",
 #         bot.configured:true, bot.running:true, bot.username:"somumovieboxbot"
 
 curl -sS --compressed "$URL/api/search?q=avatar&page=1&perPage=5" | head -c 300
@@ -163,7 +169,10 @@ Then on your phone:
 | Search/play returns `440` / `Service not available in current region` | App is in a blocked region (US / EU / Hong Kong / Amsterdam). Delete the app and recreate it in **Singapore / Bangkok / Jakarta**. |
 | App crashes / port error on start | Do not set `PORT` yourself; Altare injects it and `py/app.py` reads it. Ensure Start command is `python py/app.py`. |
 | `bot.configured: false` in `/api/health` | `TELEGRAM_BOT_TOKEN` is missing or the token is invalid (old local token returns 401 — get a fresh one from @BotFather). |
-| Telegram Web App button opens `127.0.0.1` | Update to the latest repo (it reads Altare's automatic `ALTARE_URL`) and redeploy. If it still fails, set `PUBLIC_URL` to the exact URL shown on the app's **Network** page and redeploy. |
+| Telegram button shows **"Service suspended by owner"** | That is the old **Render** URL saved inside old Telegram messages / the persistent Menu button. Set `PUBLIC_URL=https://<your-app>.go.altare.global` in Altare, redeploy (release `2026-12-31.2`+), then send **`/start`** to @somumovieboxbot to get fresh buttons. The newest bot also calls `setChatMenuButton` on start to fix the persistent Menu button. |
+| Telegram shows **"Bot domain invalid"** | @BotFather → `/mybots` → bot → Bot Settings → **Domain** → set `server-m-bm8f.go.altare.global` (your host without `https://`). |
+| Telegram Web App button opens `127.0.0.1` | Set `PUBLIC_URL` to the exact URL shown on the app's **Network** page and redeploy (or update to the latest repo, which reads Altare's automatic `ALTARE_URL`). |
+| Health check: verify the bot's URL | `GET /api/health` now includes `"publicUrl":"https://..."` and `"release":"2026-12-31.2"` — if `publicUrl` is not your Altare URL, `PUBLIC_URL` is missing/wrong. |
 | Console says hosting locked / app won't start | Complete phone verification in the Altare mobile app and link Discord if asked. Free hosting needs both gates until the first purchase. |
 | Deployment disappears / node outage | Altare is a young platform. Push any commit (or click Redeploy) to rebuild; keep Render as the fallback. |
 

@@ -849,6 +849,16 @@ def poll_forever(log=print):
         ]})
     except Exception:
         pass
+    # Point the persistent chat menu button at THIS host (otherwise it may still
+    # open an old Render URL that says "Service suspended by owner").
+    try:
+        tg_call('setChatMenuButton', {'menu_button': {
+            'type': 'web_app',
+            'text': 'Watch Online',
+            'web_app': {'url': public_base() + '/#/home/1'},
+        }})
+    except Exception as e:
+        log('[bot] menu button update failed: %s' % e)
     offset = 0
     while not _stop.is_set():
         try:
