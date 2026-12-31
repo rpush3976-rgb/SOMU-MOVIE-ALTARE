@@ -391,7 +391,9 @@ def main_menu_keyboard():
         [{'text': '🎬 Movies', 'callback_data': 't:2'}, {'text': '📺 TV Shows', 'callback_data': 't:5'}],
         [{'text': '⭐ Anime', 'callback_data': 't:8'}, {'text': '🧒 Kids', 'callback_data': 't:23'}],
         [{'text': '🗂 Categories', 'callback_data': 'm:cats'}, {'text': '👁 Watchlist', 'callback_data': 'm:watchlist'}],
-        [{'text': '🌐 Watch Online (Web App)', 'web_app': {'url': base + '/#/home/1'}}],
+        # Plain URL button (not web_app): works in every Telegram client without
+        # BotFather domain binding and never gets stuck on an old host.
+        [{'text': '🌐 Watch Online', 'url': base + '/#/home/1'}],
     ]}
 
 
@@ -631,7 +633,7 @@ def on_detail(chat_id, subject_id):
     rows = []
     if trailer_url:
         rows.append([{'text': '🎬 Preview', 'callback_data': 'p:%s' % subject_id}])
-    rows.append([{'text': '▶️ Watch Online', 'web_app': {'url': watch_url}}])
+    rows.append([{'text': '▶️ Watch Online', 'url': watch_url}])
     rows.append([{'text': '📥 Download / Quality', 'callback_data': 'dl:%s' % subject_id},
                  {'text': '➕ Watchlist', 'callback_data': 'wl:%s' % subject_id}])
     rows.append([{'text': '🔍 New Search', 'callback_data': 'm:search'}, {'text': '🏠 Menu', 'callback_data': 'm:menu'}])
@@ -850,7 +852,9 @@ def poll_forever(log=print):
     except Exception:
         pass
     # Point the persistent chat menu button at THIS host (otherwise it may still
-    # open an old Render URL that says "Service suspended by owner").
+    # open an old Render URL that says "Service suspended by owner"). A web_app
+    # menu button needs BotFather domain binding, so fall back to the default
+    # commands button if Telegram rejects it.
     try:
         tg_call('setChatMenuButton', {'menu_button': {
             'type': 'web_app',
@@ -858,7 +862,11 @@ def poll_forever(log=print):
             'web_app': {'url': public_base() + '/#/home/1'},
         }})
     except Exception as e:
-        log('[bot] menu button update failed: %s' % e)
+        log('[bot] web_app menu button failed (%s); resetting to default' % e)
+        try:
+            tg_call('setChatMenuButton', {'menu_button': {'type': 'default'}})
+        except Exception as e2:
+            log('[bot] menu button reset failed: %s' % e2)
     offset = 0
     while not _stop.is_set():
         try:

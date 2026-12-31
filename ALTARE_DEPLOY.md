@@ -100,11 +100,13 @@ Open the app → **Variables** (or Environment) and add:
 | `HOST` | `0.0.0.0` (optional; the app already binds `0.0.0.0` when `PORT` is set) |
 | `PUBLIC_URL` | **recommended** — your exact app HTTPS origin from the **Network** page, e.g. `https://<name>-<short>.go.altare.global` (Altare also sets `ALTARE_URL` automatically; an explicit `PUBLIC_URL` always wins and prevents old URLs) |
 
-**Telegram BotFather (one time, required for Web App buttons):** open **@BotFather** →
-`/mybots` → **@somumovieboxbot** → **Bot Settings** → **Domain** (or send `/setdomain`) → set
-the host from your Altare URL, e.g. `server-m-bm8f.go.altare.global` (no `https://`). Without
-this Telegram may reject the Web App button with "Bot domain invalid". The bot also updates its
-persistent **Menu** button to the current URL on every start.
+**Telegram BotFather (optional):** bot ke **Watch Online** buttons ab normal **URL buttons** hain,
+isliye koi BotFather domain binding zaroori nahi — button seedha Altare URL browser/in-app browser
+me kholta hai. Bot start hote hi persistent **Menu** button ko current URL par set karne ki koshish
+karta hai; agar Telegram web_app menu button reject kare (BotFather me Domain set nahi hai) to wo
+automatically default commands menu par reset ho jata hai (purana Render URL hat jayega).
+Agar aap web_app menu button chahte ho to @BotFather → `/mybots` → bot → Bot Settings → **Domain**
+→ `server-m-bm8f.go.altare.global` (bina `https://`) set kar do.
 
 Do **not** set `SOMU_DISABLE_BOT=1`, `TELEGRAM_WEBHOOK=1`, or `PORT`.
 `SOMU_KEEPALIVE` / `KEEPALIVE` are not needed — Altare apps never sleep.
@@ -141,7 +143,7 @@ code uses it automatically — so `PUBLIC_URL` is no longer required.
 URL=https://<your-app-address>.go.altare.global   # copy from Network page
 
 curl -sS "$URL/api/health"
-# Expect: ok:true, release:"2026-12-31.2", streamRelay:"https://somu-moviebox.vercel.app",
+# Expect: ok:true, release:"2026-12-31.3", streamRelay:"https://somu-moviebox.vercel.app",
 #         bot.configured:true, bot.running:true, bot.username:"somumovieboxbot"
 
 curl -sS --compressed "$URL/api/search?q=avatar&page=1&perPage=5" | head -c 300
@@ -169,10 +171,10 @@ Then on your phone:
 | Search/play returns `440` / `Service not available in current region` | App is in a blocked region (US / EU / Hong Kong / Amsterdam). Delete the app and recreate it in **Singapore / Bangkok / Jakarta**. |
 | App crashes / port error on start | Do not set `PORT` yourself; Altare injects it and `py/app.py` reads it. Ensure Start command is `python py/app.py`. |
 | `bot.configured: false` in `/api/health` | `TELEGRAM_BOT_TOKEN` is missing or the token is invalid (old local token returns 401 — get a fresh one from @BotFather). |
-| Telegram button shows **"Service suspended by owner"** | That is the old **Render** URL saved inside old Telegram messages / the persistent Menu button. Set `PUBLIC_URL=https://<your-app>.go.altare.global` in Altare, redeploy (release `2026-12-31.2`+), then send **`/start`** to @somumovieboxbot to get fresh buttons. The newest bot also calls `setChatMenuButton` on start to fix the persistent Menu button. |
-| Telegram shows **"Bot domain invalid"** | @BotFather → `/mybots` → bot → Bot Settings → **Domain** → set `server-m-bm8f.go.altare.global` (your host without `https://`). |
+| Telegram button shows **"Service suspended by owner"** | That is the old **Render** URL saved inside old Telegram messages / the persistent Menu button. Set `PUBLIC_URL=https://<your-app>.go.altare.global` in Altare, redeploy (release `2026-12-31.3`+), then send **`/start`** to @somumovieboxbot to get fresh buttons. The newest bot also calls `setChatMenuButton` on start to fix the persistent Menu button. |
+| Telegram shows **"Bot domain invalid"** | Release `2026-12-31.3`+ uses normal URL buttons (no domain needed) — redeploy and send `/start`. For web_app menu buttons: @BotFather → `/mybots` → bot → Bot Settings → **Domain** → `server-m-bm8f.go.altare.global`. |
 | Telegram Web App button opens `127.0.0.1` | Set `PUBLIC_URL` to the exact URL shown on the app's **Network** page and redeploy (or update to the latest repo, which reads Altare's automatic `ALTARE_URL`). |
-| Health check: verify the bot's URL | `GET /api/health` now includes `"publicUrl":"https://..."` and `"release":"2026-12-31.2"` — if `publicUrl` is not your Altare URL, `PUBLIC_URL` is missing/wrong. |
+| Health check: verify the bot's URL | `GET /api/health` now includes `"publicUrl":"https://..."` and `"release":"2026-12-31.3"` — if `publicUrl` is not your Altare URL, `PUBLIC_URL` is missing/wrong. |
 | Console says hosting locked / app won't start | Complete phone verification in the Altare mobile app and link Discord if asked. Free hosting needs both gates until the first purchase. |
 | Deployment disappears / node outage | Altare is a young platform. Push any commit (or click Redeploy) to rebuild; keep Render as the fallback. |
 
