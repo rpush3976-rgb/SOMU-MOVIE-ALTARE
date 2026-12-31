@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#08080C">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="SOMU MOVIE BOX — Watch • Stream • Enjoy. Stream movies, TV shows and anime in a premium OTT interface.">
+  <meta name="stream-relay" content="https://somu-moviebox.vercel.app">
+  <title>SOMU MOVIE BOX</title>
+  <link rel="icon" type="image/png" href="/static/logo-mark.png?v=20261238">
+  <link rel="apple-touch-icon" href="/static/logo-192.png?v=20261238">
+  <link rel="preconnect" href="https://somu-moviebox.vercel.app" crossorigin>
+  <link rel="stylesheet" href="/static/style.css?v=20261243">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script defer src="/static/app.js?v=20261244"></script>
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <div class="top-brand-bar" aria-label="SOMU MOVIE BOX">
+      <span class="top-brand-glow" aria-hidden="true"></span>
+      <span class="top-brand-name">SOMU <span class="top-brand-accent">MOVIE BOX</span></span>
+      <span class="top-brand-tag">WATCH • STREAM • ENJOY</span>
+    </div>
+    <div class="header-inner">
+      <a class="brand" href="#/home/1" aria-label="SOMU MOVIE BOX home">
+        <img class="brand-mark" src="/static/logo-mark.png?v=20261238" alt="" width="40" height="40">
+        <span class="brand-copy">
+          <span class="brand-name">SOMU</span>
+          <span class="brand-sub">MOVIE BOX</span>
+        </span>
+      </a>
+
+      <nav class="main-nav" id="main-nav" aria-label="Browse">
+        <a class="nav-link active" data-tab="1" href="#/home/1">Home</a>
+        <a class="nav-link" data-tab="2" href="#/home/2">Movies</a>
+        <a class="nav-link" data-tab="5" href="#/home/5">TV Shows</a>
+        <a class="nav-link" data-tab="8" href="#/home/8">Anime</a>
+        <a class="nav-link" data-tab="23" href="#/home/23">Kids</a>
+        <a class="nav-link" data-bot="1" href="#/bot">Bot</a>
+      </nav>
+
+      <div class="search-box" id="search-box" role="search">
+        <span class="search-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+        </span>
+        <input id="search-input" type="search" placeholder="Search movies, shows, anime…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search movies and series" aria-controls="suggestions" aria-expanded="false">
+        <button id="search-clear" class="search-clear" type="button" aria-label="Clear search" hidden>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+        <div id="suggestions" class="suggestions" role="listbox" hidden></div>
+      </div>
+    </div>
+  </header>
+
+  <main id="view" class="view" tabindex="-1">
+    <div class="page">
+      <div class="home-skeleton" aria-hidden="true">
+        <div class="sk sk-hero"></div>
+        <div class="sk sk-title"></div>
+        <div class="sk-row">
+          <div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div>
+          <div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div>
+        </div>
+        <div class="sk sk-title"></div>
+        <div class="sk-row">
+          <div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div>
+          <div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div>
+        </div>
+      </div>
+      <noscript><div class="empty-state"><h2>JavaScript is required</h2><p>Please enable JavaScript to use SOMU MOVIE BOX.</p></div></noscript>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span class="footer-brand">
+        <img src="/static/logo-mark.png?v=20261238" alt="" width="22" height="22">
+        SOMU MOVIE BOX
+      </span>
+      <span class="footer-dot">•</span>
+      <span class="footer-tagline">WATCH • STREAM • ENJOY</span>
+      <span class="footer-dot">•</span>
+      <span>Personal cinema client · Powered by the aoneroom API</span>
+    </div>
+  </footer>
+
+  <nav class="bottom-nav" id="bottom-nav" aria-label="Mobile navigation">
+    <a class="bottom-link nav-link active" data-tab="1" href="#/home/1">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.7 12 3l9 7.7"/><path d="M5.6 9.6V20h12.8V9.6"/><path d="M9.6 20v-5.8h4.8V20"/></svg>
+      <span>Home</span>
+    </a>
+    <a class="bottom-link nav-link" data-tab="2" href="#/home/2">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.4"/><path d="M8 5v14M16 5v14M3 9.6h5M3 14.4h5M16 9.6h5M16 14.4h5"/></svg>
+      <span>Movies</span>
+    </a>
+    <a class="bottom-link nav-link" data-tab="5" href="#/home/5">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7.5" width="18" height="12.5" rx="2.4"/><path d="m8.5 3.5 3.5 4 3.5-4"/></svg>
+      <span>TV Shows</span>
+    </a>
+    <a class="bottom-link nav-link" data-tab="8" href="#/home/8">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m11 3 1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9L11 3Z"/><path d="m19 14.5.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1Z"/></svg>
+      <span>Anime</span>
+    </a>
+    <a class="bottom-link nav-link" data-tab="23" href="#/home/23">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.4 14.2c.9 1.5 2.1 2.2 3.6 2.2s2.7-.7 3.6-2.2"/><path d="M9 9.6h.01M15 9.6h.01"/></svg>
+      <span>Kids</span>
+    </a>
+    <a class="bottom-link nav-link" data-bot="1" href="#/bot">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3.2"/><path d="M12 8V4.8"/><circle cx="12" cy="3.7" r="1.1"/><path d="M9.2 13h.01M14.8 13h.01"/><path d="M9.6 16.2h4.8"/></svg>
+      <span>Bot</span>
+    </a>
+  </nav>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

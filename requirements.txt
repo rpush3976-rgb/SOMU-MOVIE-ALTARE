@@ -1,0 +1,2 @@
+# No third-party dependencies — SOMU MOVIE BOX (Python edition) uses the standard library only.
+# Kept so hosts that run `pip install -r requirements.txt` (Render, Railway, Koyeb, ...) succeed.
