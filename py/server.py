@@ -490,7 +490,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if pathname == '/health':
                 relay = (os.environ.get('STREAM_RELAY_URL') or DEFAULT_STREAM_RELAY).strip().rstrip('/')
-                payload = {'ok': True, 'service': 'somu-movie-box', 'release': '2027-01-01.5',
+                payload = {'ok': True, 'service': 'somu-movie-box', 'release': '2027-01-01.6',
                            'streamRelay': relay}
                 try:
                     import bot as _bot

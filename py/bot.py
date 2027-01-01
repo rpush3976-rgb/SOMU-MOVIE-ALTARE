@@ -329,6 +329,41 @@ def get_detail(subject_id):
     return d, seasons
 
 
+def _is_hindi_dub(dub):
+    if not isinstance(dub, dict):
+        return False
+    code = str(dub.get('lanCode') or '').lower()
+    name = str(dub.get('lanName') or '').lower()
+    return code == 'hi' or 'hindi' in name
+
+
+def hindi_dub_sid(detail):
+    """Return the Hindi-dubbed subjectId for a title unless it is already Hindi."""
+    if not isinstance(detail, dict):
+        return ''
+    sid = str(detail.get('subjectId') or '')
+    dubs = [x for x in (detail.get('dubs') or [])
+            if isinstance(x, dict) and x.get('subjectId')]
+    current = None
+    for x in dubs:
+        if str(x.get('subjectId')) == sid:
+            current = x
+            break
+    if current is not None:
+        if _is_hindi_dub(current):
+            return ''
+    else:
+        langs = [l.strip().lower() for l in str(detail.get('language') or '').split(',')]
+        title = str(detail.get('title') or '')
+        if 'hindi' in langs or '[hindi]' in title.lower():
+            return ''
+    for x in dubs:
+        xsid = str(x.get('subjectId'))
+        if xsid != sid and _is_hindi_dub(x):
+            return xsid
+    return ''
+
+
 def home_rows(tab_id):
     hit = _home_cache.get(tab_id)
     if hit and time.time() - hit[0] < 5 * 60:
@@ -607,12 +642,23 @@ def genuine_trailer(d):
     return url
 
 
-def on_detail(chat_id, subject_id):
+def on_detail(chat_id, subject_id, prefer_hindi=True):
     try:
         d, seasons = get_detail(subject_id)
     except Exception as e:
         _send(chat_id, '❌ Detail fail: ' + esc_html(e))
         return
+
+    # Default to the Hindi-dubbed version when MovieBox has one (unless the
+    # user explicitly tapped a specific language button).
+    if prefer_hindi:
+        try:
+            hs = hindi_dub_sid(d)
+            if hs and hs != str(subject_id):
+                subject_id = hs
+                d, seasons = get_detail(subject_id)
+        except Exception:
+            pass
 
     usable = [s for s in (seasons or []) if isinstance(s, dict) and int(s.get('maxEp') or 0) > 0]
     is_series = int(d.get('subjectType') or 0) == 2 or len(usable) > 0
@@ -647,8 +693,19 @@ def on_detail(chat_id, subject_id):
     if trailer_url:
         rows.append([{'text': '🎬 Preview', 'callback_data': 'p:%s' % subject_id}])
     rows.append([{'text': '▶️ Watch Online', 'url': watch_url}])
-    rows.append([{'text': '📥 Download / Quality', 'callback_data': 'dl:%s' % subject_id},
+    rows.append([{'text': '📥 Download / Quality', 'callback_data': 'dl:%s:x' % subject_id},
                  {'text': '➕ Watchlist', 'callback_data': 'wl:%s' % subject_id}])
+    dubs = [x for x in (d.get('dubs') or []) if isinstance(x, dict) and x.get('subjectId')]
+    if len(dubs) > 1:
+        audio_btns = []
+        for dub in dubs[:8]:
+            dsid = str(dub.get('subjectId'))
+            label = str(dub.get('lanName') or dub.get('lanCode') or 'Audio').strip()[:24]
+            active = dsid == str(subject_id)
+            audio_btns.append({'text': (('✅ ' if active else '🔊 ') + label)[:60],
+                               'callback_data': 'd:%s:x' % dsid})
+        for i in range(0, len(audio_btns), 2):
+            rows.append(audio_btns[i:i + 2])
     rows.append([{'text': '🔍 New Search', 'callback_data': 'm:search'}, {'text': '🏠 Menu', 'callback_data': 'm:menu'}])
     markup = {'inline_keyboard': rows}
 
@@ -729,10 +786,16 @@ def on_preview(chat_id, subject_id):
         _send(chat_id, '❌ Preview bhejne me dikkat: ' + esc_html(e))
 
 
-def on_download(chat_id, subject_id):
+def on_download(chat_id, subject_id, prefer_hindi=True):
     _typing(chat_id)
     try:
         d, seasons = get_detail(subject_id)
+        # Download links also default to the Hindi-dubbed version when available.
+        if prefer_hindi:
+            hs = hindi_dub_sid(d)
+            if hs and hs != str(subject_id):
+                subject_id = hs
+                d, seasons = get_detail(subject_id)
         usable = [s for s in (seasons or []) if isinstance(s, dict) and int(s.get('maxEp') or 0) > 0]
         is_series = int(d.get('subjectType') or 0) == 2 or len(usable) > 0
         se, ep = 0, 0
@@ -836,11 +899,11 @@ def handle_update(upd):
         if act == 'r' and len(parts) > 2:
             return show_row(chat_id, msg_id, int(parts[1]), int(parts[2]))
         if act == 'd' and len(parts) > 1:
-            return on_detail(chat_id, parts[1])
+            return on_detail(chat_id, parts[1], prefer_hindi=(len(parts) == 2))
         if act == 'p' and len(parts) > 1:
             return on_preview(chat_id, parts[1])
         if act == 'dl' and len(parts) > 1:
-            return on_download(chat_id, parts[1])
+            return on_download(chat_id, parts[1], prefer_hindi=(len(parts) == 2))
 
 
 # ---------------------------------------------------------------- polling loop
