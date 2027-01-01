@@ -97,6 +97,16 @@ def safe_http_url(raw, suffixes):
     return raw
 
 
+def download_filename(raw):
+    name = re.sub(r'[^A-Za-z0-9._ -]+', ' ', str(raw or '')).strip().replace(' ', '_')
+    name = name.strip('._-')[:90]
+    if not name:
+        name = 'video'
+    if not name.lower().endswith('.mp4'):
+        name += '.mp4'
+    return name
+
+
 def safe_referer(raw):
     dflt = DETAIL_SITE + '/'
     raw = str(raw or '').strip()
@@ -457,7 +467,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if pathname == '/health':
                 relay = (os.environ.get('STREAM_RELAY_URL') or DEFAULT_STREAM_RELAY).strip().rstrip('/')
-                payload = {'ok': True, 'service': 'somu-movie-box', 'release': '2027-01-01.2',
+                payload = {'ok': True, 'service': 'somu-movie-box', 'release': '2027-01-01.3',
                            'streamRelay': relay}
                 try:
                     import bot as _bot
@@ -676,6 +686,12 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_header(hn.title() if hn != 'etag' else 'ETag', r.headers[hn])
             self.send_header('Cache-Control', 'no-store')
             self.send_header('X-Accel-Buffering', 'no')
+            if str(q.get('dl') or '').strip().lower() in ('1', 'true', 'yes'):
+                fname = download_filename(q.get('name') or '')
+                ascii_name = fname.encode('ascii', 'ignore').decode('ascii') or 'video.mp4'
+                self.send_header('Content-Disposition',
+                                 'attachment; filename="%s"; filename*=UTF-8\'\'%s' % (
+                                     ascii_name, urllib.parse.quote(fname, safe='')))
             self._harden()
             if not r.headers.get('content-length') and method != 'HEAD':
                 self.send_header('Connection', 'close')

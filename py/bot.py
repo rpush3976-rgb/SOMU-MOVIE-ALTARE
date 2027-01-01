@@ -157,6 +157,19 @@ def relay_stream_url(url, referer):
     )
 
 
+def download_stream_url(url, referer, filename=''):
+    """Direct download link served by OUR host with Content-Disposition: attachment,
+    so tapping it in Telegram/browser starts a real (resumable) download instead of
+    trying to play a huge MP4 inline."""
+    q = 'url=%s&ref=%s&dl=1' % (
+        urllib.parse.quote(str(url or ''), safe=''),
+        urllib.parse.quote(str(referer or (DETAIL_SITE + '/')), safe=''),
+    )
+    if filename:
+        q += '&name=' + urllib.parse.quote(str(filename), safe='')
+    return public_base() + '/api/stream?' + q
+
+
 def client():
     global _client_obj
     if _client_obj is None:
@@ -731,7 +744,10 @@ def on_download(chat_id, subject_id):
         if not streams:
             _send(chat_id, '❌ Is episode ke liye koi stream nahi mila.')
             return
-        rows = []
+        title = str(d.get('title') or 'Title') + ((' · S%s E%s' % (se, ep)) if (is_series and usable) else '')
+        watch_url = '%s/#/watch/%s?se=%s&ep=%s' % (
+            public_base(), urllib.parse.quote(str(subject_id), safe=''), se, ep)
+        rows = [[{'text': '▶️ Watch Online', 'url': watch_url}]]
         for s in streams:
             res = str(s.get('resolutions') or '').split(',')[0].strip()
             label = ('%sp %s%s' % (
@@ -739,11 +755,12 @@ def on_download(chat_id, subject_id):
                 s.get('codecName') or s.get('format') or '',
                 (' · ' + fmt_size(s.get('size'))) if s.get('size') else '',
             )).strip()
-            url = relay_stream_url(s.get('url'), referer)
+            safe_name = re.sub(r'[^A-Za-z0-9._ -]+', ' ', title).strip().replace(' ', '_')[:70] or 'video'
+            fname = '%s_%s.mp4' % (safe_name, (res or 'auto'))
+            url = download_stream_url(s.get('url'), referer, fname)
             rows.append([{'text': ('📥 ' + label)[:60], 'url': url}])
         rows.append([{'text': '🏠 Menu', 'callback_data': 'm:menu'}])
-        title = str(d.get('title') or 'Title') + ((' · S%s E%s' % (se, ep)) if (is_series and usable) else '')
-        _send(chat_id, '📥 <b>%s</b>\nQuality links (tap karke stream/download karo):' % esc_html(title),
+        _send(chat_id, '📥 <b>%s</b>\nQuality links (tap to download):' % esc_html(title),
               {'inline_keyboard': rows})
     except Exception as e:
         _send(chat_id, '❌ Download links fail: ' + esc_html(e))
