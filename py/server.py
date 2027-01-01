@@ -16,6 +16,7 @@ import threading
 import time
 import traceback
 import urllib.parse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -200,6 +201,138 @@ def required_subject_id(q):
 
 client = MovieBoxClient()
 
+# ---------------------------------------------------------------- Hindi home layout
+SOUTH_LANGS = ('Telugu', 'Tamil', 'Malayalam', 'Kannada')
+
+
+def _slim_subject(it):
+    if not isinstance(it, dict) or not it.get('subjectId'):
+        return None
+    genre = str(it.get('genre') or '')
+    if 'erotic' in genre.lower() or 'hentai' in genre.lower():
+        return None
+    title = str(it.get('title') or '')
+    corner = it.get('corner') or ('Hindi' if 'hindi' in title.lower() else '')
+    return {
+        'subjectId': str(it.get('subjectId')),
+        'title': title,
+        'subjectType': it.get('subjectType'),
+        'releaseDate': it.get('releaseDate') or '',
+        'genre': genre,
+        'language': it.get('language') or '',
+        'countryName': it.get('countryName') or '',
+        'corner': corner,
+        'imdbRatingValue': it.get('imdbRatingValue'),
+        'cover': it.get('cover'),
+        'hasResource': it.get('hasResource', True),
+    }
+
+
+def _browse_fresh(pages=(1,), **params):
+    out = []
+    c = MovieBoxClient()
+    for p in pages:
+        try:
+            r = c.browse(page=p, per_page=20, **params)
+        except Exception:
+            break
+        for it in ((r.get('data') or {}).get('items') or []):
+            s = _slim_subject(it)
+            if s:
+                out.append(s)
+    return out
+
+
+def build_hindi_home():
+    """Home layout: Indian rows + out-of-India rows, all in Hindi audio."""
+    jobs = {
+        'trending': lambda: _browse_fresh((1,), subject_type=1, classify='Hindi dub', sort='Hottest'),
+        'drama': lambda: _browse_fresh((1,), subject_type=2, country='India', classify='Hindi dub', sort='Hottest'),
+        'india': lambda: _browse_fresh((1, 2), subject_type=1, country='India', classify='Hindi dub', sort='Hottest'),
+        'series': lambda: _browse_fresh((1,), subject_type=2, country='United States', classify='Hindi dub', sort='Hottest'),
+        'hollywood': lambda: _browse_fresh((1,), subject_type=1, country='United States', classify='Hindi dub', sort='Hottest'),
+        'anime': lambda: _browse_fresh((1, 2, 3), subject_type=0, classify='Hindi dub', sort='Hottest'),
+        'kdrama': lambda: _browse_fresh((1,), subject_type=2, country='Korea', classify='Hindi dub', sort='Hottest'),
+        'latest': lambda: _browse_fresh((1,), subject_type=1, classify='Hindi dub', sort='Latest'),
+    }
+    res = {}
+    with ThreadPoolExecutor(max_workers=5) as ex:
+        futs = {ex.submit(fn): name for name, fn in jobs.items()}
+        for fut in as_completed(futs):
+            name = futs[fut]
+            try:
+                res[name] = fut.result()
+            except Exception:
+                res[name] = []
+
+    def langs(it):
+        return set(x.strip() for x in str(it.get('language') or '').split(',') if x.strip())
+
+    def is_south(it):
+        return any(l in SOUTH_LANGS for l in langs(it))
+
+    def dedupe(items, limit=20):
+        seen = set()
+        out = []
+        for it in items or []:
+            sid = str(it.get('subjectId') or '')
+            if not sid or sid in seen:
+                continue
+            seen.add(sid)
+            out.append(it)
+            if len(out) >= limit:
+                break
+        return out
+
+    rows = []
+
+    def add(title, items):
+        items = dedupe(items, 20)
+        if items:
+            rows.append({'type': 'SUBJECTS_MOVIE', 'title': title, 'subjects': items})
+
+    add('Trending in Hindi', res.get('trending'))
+    add('Indian Drama', res.get('drama'))
+    india = res.get('india') or []
+    add('South Indian', [x for x in india if is_south(x)])
+    add('Bollywood', [x for x in india if 'Hindi' in langs(x) and not is_south(x)])
+    add('Hollywood in Hindi', res.get('hollywood'))
+    add('Hollywood Series in Hindi', res.get('series'))
+    add('Top Anime', [x for x in (res.get('anime') or [])
+                      if 'anime' in str(x.get('genre') or '').lower() or x.get('countryName') == 'Japan'])
+    add('K-Drama in Hindi', res.get('kdrama'))
+    add('Latest Hindi Dubbed', res.get('latest'))
+
+    if not rows:
+        raise MboxError('Hindi home returned no rows')
+
+    items = []
+    banners = []
+    for it in (res.get('trending') or [])[:5]:
+        cover = it.get('cover')
+        if not isinstance(cover, dict) or not cover.get('url'):
+            continue
+        banners.append({
+            'image': cover,
+            'content': it.get('title') or '',
+            'subjectId': it.get('subjectId') or '0',
+            'hasResource': it.get('hasResource', True),
+            'subject': {
+                'subjectId': it.get('subjectId'),
+                'title': it.get('title'),
+                'subjectType': it.get('subjectType'),
+                'releaseDate': it.get('releaseDate'),
+                'genre': it.get('genre'),
+                'imdbRatingValue': it.get('imdbRatingValue'),
+                'cover': cover,
+            },
+        })
+    if banners:
+        items.append({'type': 'BANNER', 'title': 'Featured in Hindi',
+                      'banner': {'banners': banners, 'autoPlay': True, 'interval': 6, 'style': 1}})
+    items.extend(rows)
+    return {'code': 0, 'message': 'ok', 'data': {'tabId': 1, 'items': items, 'version': 'hindi-home-1'}}
+
 
 def sleep(ms):
     time.sleep(ms / 1000.0)
@@ -315,7 +448,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if pathname == '/health':
                 relay = (os.environ.get('STREAM_RELAY_URL') or DEFAULT_STREAM_RELAY).strip().rstrip('/')
-                payload = {'ok': True, 'service': 'somu-movie-box', 'release': '2026-12-31.3',
+                payload = {'ok': True, 'service': 'somu-movie-box', 'release': '2027-01-01.1',
                            'streamRelay': relay}
                 try:
                     import bot as _bot
@@ -339,6 +472,11 @@ class Handler(BaseHTTPRequestHandler):
             if pathname == '/home':
                 tab_id = int_arg(q, 'tabId', 1, 0, 100000)
                 page = int_arg(q, 'page', 1, 1, 100)
+                if tab_id == 1 and str(env('SOMU_HOME_MODE', 'hindi')).lower() != 'classic':
+                    try:
+                        return self.send_json(cache_get_or_set('home:hindi:v2', 300, build_hindi_home))
+                    except Exception as e:
+                        sys.stderr.write('[home] hindi layout failed, falling back: %s\n' % e)
                 key = 'home:%s:%s' % (tab_id, page)
                 return self.send_json(cache_get_or_set(key, 300, lambda: client.home_tab(tab_id, page)))
 

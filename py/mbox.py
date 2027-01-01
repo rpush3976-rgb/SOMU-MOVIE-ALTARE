@@ -60,7 +60,7 @@ def read_state(name):
 
 def write_state(name, val):
     try:
-        tmp = _state_file(name) + '.tmp'
+        tmp = _state_file(name) + '.%s.tmp' % uuid_hex()[:8]
         with open(tmp, 'w', encoding='utf-8') as fh:
             json.dump(val, fh)
         os.replace(tmp, _state_file(name))
@@ -517,6 +517,15 @@ class MovieBoxClient(object):
 
     def home_tab(self, tab_id, page):
         return self.get('/wefeed-mobile-bff/tab-operating?tabId=%s&pageNum=%s' % (tab_id, page))
+
+    def browse(self, subject_type=1, page=1, per_page=20, country='', classify='', genre='', sort='Hottest', year=''):
+        """Filtered catalogue listing (e.g. Bollywood / Hindi dub / Hollywood-in-Hindi)."""
+        body = {'page': int(page), 'perPage': int(per_page), 'subjectType': int(subject_type),
+                'sort': sort or 'Hottest'}
+        for k, v in (('country', country), ('classify', classify), ('genre', genre), ('year', year)):
+            if v and str(v) != 'All':
+                body[k] = str(v)
+        return self.post('/wefeed-mobile-bff/subject-api/list', body)
 
     def search(self, keyword, page, per_page):
         return self.post('/wefeed-mobile-bff/subject-api/search',

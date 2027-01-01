@@ -152,6 +152,20 @@
     return Number(detail.subjectType) === 2 || Number(detail.seNum) > 0;
   }
 
+  // If a title is not already in Hindi but has a Hindi dub subject, switch to it
+  // so playback defaults to Hindi audio.
+  function hindiDubSid(detail) {
+    if (!detail || typeof detail !== 'object') return '';
+    const lang = String(detail.language || '').toLowerCase();
+    const title = String(detail.title || '');
+    if (lang.includes('hindi') || /\[hindi\]/i.test(title)) return '';
+    const dubs = Array.isArray(detail.dubs) ? detail.dubs : [];
+    const hit = dubs.find((dub) => dub && validSid(dub.subjectId)
+      && String(dub.subjectId) !== String(detail.subjectId)
+      && (String(dub.lanCode || '').toLowerCase() === 'hi' || /hindi/i.test(String(dub.lanName || ''))));
+    return hit ? String(hit.subjectId) : '';
+  }
+
   function setTitle(text) {
     document.title = text;
   }
@@ -761,6 +775,11 @@
       const detailJson = await api('/api/detail', { id: sid });
       if (!isRoute('detail', 'id', sid)) return;
       const detail = detailJson.data || {};
+      const autoHindi = hindiDubSid(detail);
+      if (autoHindi) {
+        location.replace('#/detail/' + encodeURIComponent(autoHindi));
+        return;
+      }
       let seasons = [];
       if (isSeriesDetail(detail)) {
         try {
@@ -2071,6 +2090,14 @@
       ]);
       if (seq !== state.watchSeq || !isRoute('watch')) return;
       const detail = detailJson && detailJson.data ? detailJson.data : null;
+      if (detail) {
+        const autoHindi = hindiDubSid(detail);
+        if (autoHindi && autoHindi !== String(sid)) {
+          location.replace('#/watch/' + encodeURIComponent(autoHindi)
+            + '?se=' + encodeURIComponent(se) + '&ep=' + encodeURIComponent(ep));
+          return;
+        }
+      }
       let seasons = [];
       if (detail && isSeriesDetail(detail)) {
         try {
