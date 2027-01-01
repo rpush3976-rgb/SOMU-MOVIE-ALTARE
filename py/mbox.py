@@ -12,6 +12,7 @@ import json
 import os
 import ssl
 import tempfile
+import threading
 import time
 import urllib.parse
 import uuid
@@ -328,6 +329,9 @@ def request_buffer(url, method='GET', headers=None, body=None, timeout=30, max_r
 
 
 # ---------------------------------------------------------------- client
+_token_lock = threading.RLock()
+
+
 class MovieBoxClient(object):
     def __init__(self, region=None, timezone=None):
         self.region = region or 'IN'
@@ -440,19 +444,26 @@ class MovieBoxClient(object):
             t = self.get_token()
             if t:
                 return t.get('token'), int(t.get('host_idx') or 0)
-        start = 0
-        t = self.get_token()
-        if t:
-            start = int(t.get('host_idx') or 0)
-        last = None
-        for i in range(len(API_HOSTS)):
-            idx = (start + i) % len(API_HOSTS)
-            try:
-                token = self.login(idx)
-                return token, idx
-            except Exception as e:
-                last = e
-        raise MboxError('Token login failed: ' + (str(last) if last else 'unknown'))
+        # Serialise logins so parallel requests never race each other into a
+        # burst of visitor-login calls (which the API throttles with HTTP 440).
+        with _token_lock:
+            if not force:
+                t = self.get_token()
+                if t:
+                    return t.get('token'), int(t.get('host_idx') or 0)
+            start = 0
+            t = self.get_token()
+            if t:
+                start = int(t.get('host_idx') or 0)
+            last = None
+            for i in range(len(API_HOSTS)):
+                idx = (start + i) % len(API_HOSTS)
+                try:
+                    token = self.login(idx)
+                    return token, idx
+                except Exception as e:
+                    last = e
+            raise MboxError('Token login failed: ' + (str(last) if last else 'unknown'))
 
     def request_json(self, method, path_, body=None, auth=True, timeout=20, retries=5):
         if isinstance(body, (dict, list)):

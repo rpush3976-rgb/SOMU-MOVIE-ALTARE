@@ -230,21 +230,30 @@ def _slim_subject(it):
 
 def _browse_fresh(pages=(1,), **params):
     out = []
-    c = MovieBoxClient()
-    for p in pages:
+    for attempt in range(3):
         try:
-            r = c.browse(page=p, per_page=20, **params)
+            got = []
+            for p in pages:
+                r = client.browse(page=p, per_page=20, **params)
+                got.extend((r.get('data') or {}).get('items') or [])
+            for it in got:
+                s = _slim_subject(it)
+                if s:
+                    out.append(s)
+            if out:
+                return out
         except Exception:
-            break
-        for it in ((r.get('data') or {}).get('items') or []):
-            s = _slim_subject(it)
-            if s:
-                out.append(s)
+            pass
+        time.sleep(0.5 + attempt * 0.5)
     return out
 
 
 def build_hindi_home():
     """Home layout: Indian rows + out-of-India rows, all in Hindi audio."""
+    try:
+        client.ensure_token(False)
+    except Exception:
+        pass
     jobs = {
         'trending': lambda: _browse_fresh((1,), subject_type=1, classify='Hindi dub', sort='Hottest'),
         'drama': lambda: _browse_fresh((1,), subject_type=2, country='India', classify='Hindi dub', sort='Hottest'),
@@ -256,7 +265,7 @@ def build_hindi_home():
         'latest': lambda: _browse_fresh((1,), subject_type=1, classify='Hindi dub', sort='Latest'),
     }
     res = {}
-    with ThreadPoolExecutor(max_workers=5) as ex:
+    with ThreadPoolExecutor(max_workers=4) as ex:
         futs = {ex.submit(fn): name for name, fn in jobs.items()}
         for fut in as_completed(futs):
             name = futs[fut]
@@ -448,7 +457,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if pathname == '/health':
                 relay = (os.environ.get('STREAM_RELAY_URL') or DEFAULT_STREAM_RELAY).strip().rstrip('/')
-                payload = {'ok': True, 'service': 'somu-movie-box', 'release': '2027-01-01.1',
+                payload = {'ok': True, 'service': 'somu-movie-box', 'release': '2027-01-01.2',
                            'streamRelay': relay}
                 try:
                     import bot as _bot
@@ -474,7 +483,7 @@ class Handler(BaseHTTPRequestHandler):
                 page = int_arg(q, 'page', 1, 1, 100)
                 if tab_id == 1 and str(env('SOMU_HOME_MODE', 'hindi')).lower() != 'classic':
                     try:
-                        return self.send_json(cache_get_or_set('home:hindi:v2', 300, build_hindi_home))
+                        return self.send_json(cache_get_or_set('home:hindi:v4', 300, build_hindi_home))
                     except Exception as e:
                         sys.stderr.write('[home] hindi layout failed, falling back: %s\n' % e)
                 key = 'home:%s:%s' % (tab_id, page)
