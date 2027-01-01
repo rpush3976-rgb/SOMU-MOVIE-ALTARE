@@ -238,24 +238,43 @@ def _slim_subject(it):
     }
 
 
-def _browse_fresh(pages=(1,), **params):
-    out = []
-    for attempt in range(3):
+_HOME_DIAG = {}
+
+
+def _browse_fresh(name, pages=(1,), min_items=12, **params):
+    """Fetch a catalogue row, retrying when the upstream returns a short page
+    (MovieBox sometimes throttles a burst of calls and returns partial pages)."""
+    best = []
+    tries = []
+    last_err = ''
+    for attempt in range(4):
+        counts = []
         try:
             got = []
             for p in pages:
                 r = client.browse(page=p, per_page=20, **params)
-                got.extend((r.get('data') or {}).get('items') or [])
+                xs = (r.get('data') or {}).get('items') or []
+                counts.append(len(xs))
+                got.extend(xs)
+                if not xs:
+                    break
+            slim = []
             for it in got:
                 s = _slim_subject(it)
                 if s:
-                    out.append(s)
-            if out:
-                return out
-        except Exception:
-            pass
-        time.sleep(0.5 + attempt * 0.5)
-    return out
+                    slim.append(s)
+            tries.append({'c': counts, 'n': len(slim)})
+            if len(slim) > len(best):
+                best = slim
+            if len(slim) >= min_items:
+                _HOME_DIAG[name] = {'n': len(slim), 'tries': tries}
+                return slim
+        except Exception as e:
+            last_err = str(e)[:140]
+            tries.append({'c': counts, 'err': last_err})
+        time.sleep(0.6 + attempt * 0.8)
+    _HOME_DIAG[name] = {'n': len(best), 'tries': tries, 'err': last_err}
+    return best
 
 
 def build_hindi_home():
@@ -265,17 +284,18 @@ def build_hindi_home():
     except Exception:
         pass
     jobs = {
-        'trending': lambda: _browse_fresh((1,), subject_type=1, classify='Hindi dub', sort='Hottest'),
-        'drama': lambda: _browse_fresh((1,), subject_type=2, country='India', classify='Hindi dub', sort='Hottest'),
-        'india': lambda: _browse_fresh((1, 2), subject_type=1, country='India', classify='Hindi dub', sort='Hottest'),
-        'series': lambda: _browse_fresh((1,), subject_type=2, country='United States', classify='Hindi dub', sort='Hottest'),
-        'hollywood': lambda: _browse_fresh((1,), subject_type=1, country='United States', classify='Hindi dub', sort='Hottest'),
-        'anime': lambda: _browse_fresh((1, 2, 3), subject_type=0, classify='Hindi dub', sort='Hottest'),
-        'kdrama': lambda: _browse_fresh((1,), subject_type=2, country='Korea', classify='Hindi dub', sort='Hottest'),
-        'latest': lambda: _browse_fresh((1,), subject_type=1, classify='Hindi dub', sort='Latest'),
+        'trending': lambda: _browse_fresh('trending', (1,), 12, subject_type=1, classify='Hindi dub', sort='Hottest'),
+        'drama': lambda: _browse_fresh('drama', (1,), 12, subject_type=2, country='India', classify='Hindi dub', sort='Hottest'),
+        'india': lambda: _browse_fresh('india', (1,), 12, subject_type=1, country='India', classify='Hindi dub', sort='Hottest'),
+        'series': lambda: _browse_fresh('series', (1,), 12, subject_type=2, country='United States', classify='Hindi dub', sort='Hottest'),
+        'hollywood': lambda: _browse_fresh('hollywood', (1,), 12, subject_type=1, country='United States', classify='Hindi dub', sort='Hottest'),
+        'anime': lambda: _browse_fresh('anime', (1,), 10, subject_type=0, genre='Anime', classify='Hindi dub', sort='Hottest'),
+        'kdrama': lambda: _browse_fresh('kdrama', (1,), 12, subject_type=2, country='Korea', classify='Hindi dub', sort='Hottest'),
+        'latest': lambda: _browse_fresh('latest', (1,), 10, subject_type=1, classify='Hindi dub', sort='Latest'),
     }
+    _HOME_DIAG.clear()
     res = {}
-    with ThreadPoolExecutor(max_workers=4) as ex:
+    with ThreadPoolExecutor(max_workers=2) as ex:
         futs = {ex.submit(fn): name for name, fn in jobs.items()}
         for fut in as_completed(futs):
             name = futs[fut]
@@ -350,7 +370,10 @@ def build_hindi_home():
         items.append({'type': 'BANNER', 'title': 'Featured in Hindi',
                       'banner': {'banners': banners, 'autoPlay': True, 'interval': 6, 'style': 1}})
     items.extend(rows)
-    return {'code': 0, 'message': 'ok', 'data': {'tabId': 1, 'items': items, 'version': 'hindi-home-1'}}
+    return {'code': 0, 'message': 'ok', 'data': {
+        'tabId': 1, 'items': items, 'version': 'hindi-home-2',
+        'diag': {k: v for k, v in _HOME_DIAG.items()},
+    }}
 
 
 def sleep(ms):
@@ -467,7 +490,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if pathname == '/health':
                 relay = (os.environ.get('STREAM_RELAY_URL') or DEFAULT_STREAM_RELAY).strip().rstrip('/')
-                payload = {'ok': True, 'service': 'somu-movie-box', 'release': '2027-01-01.4',
+                payload = {'ok': True, 'service': 'somu-movie-box', 'release': '2027-01-01.5',
                            'streamRelay': relay}
                 try:
                     import bot as _bot
@@ -493,7 +516,13 @@ class Handler(BaseHTTPRequestHandler):
                 page = int_arg(q, 'page', 1, 1, 100)
                 if tab_id == 1 and str(env('SOMU_HOME_MODE', 'hindi')).lower() != 'classic':
                     try:
-                        return self.send_json(cache_get_or_set('home:hindi:v4', 300, build_hindi_home))
+                        cached = cache_get('home:hindi:v5', 300)
+                        if cached is None:
+                            cached = build_hindi_home()
+                            rows_n = sum(1 for it in cached['data']['items']
+                                         if it.get('type') == 'SUBJECTS_MOVIE')
+                            cache_set('home:hindi:v5', cached, 300 if rows_n >= 8 else 45)
+                        return self.send_json(cached)
                     except Exception as e:
                         sys.stderr.write('[home] hindi layout failed, falling back: %s\n' % e)
                 key = 'home:%s:%s' % (tab_id, page)
