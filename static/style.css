@@ -1304,6 +1304,9 @@ img.img-failed { opacity: 0 !important; }
   gap: 8px;
 }
 
+.watch-controls .audio-chips { flex: 1 1 100%; }
+.watch-controls .audio-chips .chip { height: 32px; padding: 0 12px; font-size: 12px; }
+
 .audio-label {
   margin-right: 2px;
   color: rgba(255, 255, 255, 0.55);

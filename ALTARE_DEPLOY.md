@@ -143,7 +143,7 @@ code uses it automatically — so `PUBLIC_URL` is no longer required.
 URL=https://<your-app-address>.go.altare.global   # copy from Network page
 
 curl -sS "$URL/api/health"
-# Expect: ok:true, release:"2027-01-01.3", streamRelay:"https://somu-moviebox.vercel.app",
+# Expect: ok:true, release:"2027-01-01.4", streamRelay:"https://somu-moviebox.vercel.app",
 #         bot.configured:true, bot.running:true, bot.username:"somumovieboxbot"
 
 curl -sS --compressed "$URL/api/search?q=avatar&page=1&perPage=5" | head -c 300
@@ -171,10 +171,10 @@ Then on your phone:
 | Search/play returns `440` / `Service not available in current region` | App is in a blocked region (US / EU / Hong Kong / Amsterdam). Delete the app and recreate it in **Singapore / Bangkok / Jakarta**. |
 | App crashes / port error on start | Do not set `PORT` yourself; Altare injects it and `py/app.py` reads it. Ensure Start command is `python py/app.py`. |
 | `bot.configured: false` in `/api/health` | `TELEGRAM_BOT_TOKEN` is missing or the token is invalid (old local token returns 401 — get a fresh one from @BotFather). |
-| Telegram button shows **"Service suspended by owner"** | That is the old **Render** URL saved inside old Telegram messages / the persistent Menu button. Set `PUBLIC_URL=https://<your-app>.go.altare.global` in Altare, redeploy (release `2027-01-01.3`+), then send **`/start`** to @somumovieboxbot to get fresh buttons. The newest bot also calls `setChatMenuButton` on start to fix the persistent Menu button. |
-| Telegram shows **"Bot domain invalid"** | Release `2027-01-01.3`+ uses normal URL buttons (no domain needed) — redeploy and send `/start`. For web_app menu buttons: @BotFather → `/mybots` → bot → Bot Settings → **Domain** → `server-m-bm8f.go.altare.global`. |
+| Telegram button shows **"Service suspended by owner"** | That is the old **Render** URL saved inside old Telegram messages / the persistent Menu button. Set `PUBLIC_URL=https://<your-app>.go.altare.global` in Altare, redeploy (release `2027-01-01.4`+), then send **`/start`** to @somumovieboxbot to get fresh buttons. The newest bot also calls `setChatMenuButton` on start to fix the persistent Menu button. |
+| Telegram shows **"Bot domain invalid"** | Release `2027-01-01.4`+ uses normal URL buttons (no domain needed) — redeploy and send `/start`. For web_app menu buttons: @BotFather → `/mybots` → bot → Bot Settings → **Domain** → `server-m-bm8f.go.altare.global`. |
 | Telegram Web App button opens `127.0.0.1` | Set `PUBLIC_URL` to the exact URL shown on the app's **Network** page and redeploy (or update to the latest repo, which reads Altare's automatic `ALTARE_URL`). |
-| Health check: verify the bot's URL | `GET /api/health` now includes `"publicUrl":"https://..."` and `"release":"2027-01-01.3"` — if `publicUrl` is not your Altare URL, `PUBLIC_URL` is missing/wrong. |
+| Health check: verify the bot's URL | `GET /api/health` now includes `"publicUrl":"https://..."` and `"release":"2027-01-01.4"` — if `publicUrl` is not your Altare URL, `PUBLIC_URL` is missing/wrong. |
 | Console says hosting locked / app won't start | Complete phone verification in the Altare mobile app and link Discord if asked. Free hosting needs both gates until the first purchase. |
 | Deployment disappears / node outage | Altare is a young platform. Push any commit (or click Redeploy) to rebuild; keep Render as the fallback. |
 

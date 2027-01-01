@@ -152,18 +152,83 @@
     return Number(detail.subjectType) === 2 || Number(detail.seNum) > 0;
   }
 
-  // If a title is not already in Hindi but has a Hindi dub subject, switch to it
-  // so playback defaults to Hindi audio.
-  function hindiDubSid(detail) {
+  // ---- audio / language selection
+  const AUDIO_PREF_KEY = 'somu_audio_pref';
+  const AUDIO_RESUME_KEY = 'somu_audio_resume';
+
+  function audioPref() {
+    try { return localStorage.getItem(AUDIO_PREF_KEY) || ''; } catch (_) { return ''; }
+  }
+
+  function setAudioPref(name) {
+    try {
+      if (name) localStorage.setItem(AUDIO_PREF_KEY, String(name));
+      else localStorage.removeItem(AUDIO_PREF_KEY);
+    } catch (_) {}
+  }
+
+  function dubList(detail) {
+    return (Array.isArray(detail && detail.dubs) ? detail.dubs : [])
+      .filter((dub) => dub && validSid(dub.subjectId));
+  }
+
+  function dubLabel(dub) {
+    return String((dub && (dub.lanName || dub.lanCode)) || 'Audio');
+  }
+
+  function dubIsHindi(dub) {
+    return String((dub && dub.lanCode) || '').toLowerCase() === 'hi'
+      || /hindi/i.test(String((dub && dub.lanName) || ''));
+  }
+
+  function audioResumeKey(title) {
+    return String(title || '').replace(/\s*\[[^\]]*\]\s*/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+
+  // Desired audio track for a title: the user's saved language choice if that
+  // title has it, otherwise Hindi dub when available, otherwise the current one.
+  function preferredDubSid(detail) {
     if (!detail || typeof detail !== 'object') return '';
-    const lang = String(detail.language || '').toLowerCase();
-    const title = String(detail.title || '');
-    if (lang.includes('hindi') || /\[hindi\]/i.test(title)) return '';
-    const dubs = Array.isArray(detail.dubs) ? detail.dubs : [];
-    const hit = dubs.find((dub) => dub && validSid(dub.subjectId)
-      && String(dub.subjectId) !== String(detail.subjectId)
-      && (String(dub.lanCode || '').toLowerCase() === 'hi' || /hindi/i.test(String(dub.lanName || ''))));
-    return hit ? String(hit.subjectId) : '';
+    const currentSid = String(detail.subjectId || '');
+    const dubs = dubList(detail);
+    if (!dubs.length) return '';
+    const pref = audioPref();
+    if (pref) {
+      const want = dubs.find((dub) => dubLabel(dub).toLowerCase() === pref.toLowerCase()
+        || String(dub.lanCode || '').toLowerCase() === pref.toLowerCase());
+      if (want && String(want.subjectId) !== currentSid) return String(want.subjectId);
+      return '';
+    }
+    const current = dubs.find((dub) => String(dub.subjectId) === currentSid);
+    const currentIsHindi = current ? dubIsHindi(current)
+      : (/hindi/i.test(String(detail.language || '')) || /\[hindi\]/i.test(String(detail.title || '')));
+    if (currentIsHindi) return '';
+    const hindi = dubs.find((dub) => String(dub.subjectId) !== currentSid && dubIsHindi(dub));
+    return hindi ? String(hindi.subjectId) : '';
+  }
+
+  // Language chips shown on both the detail page and the watch page. Works for
+  // every audio track MovieBox exposes (Original, Hindi, Tamil, Telugu, ...).
+  function audioChipsHtml(detail, activeSid, baseHref, query) {
+    const sid = String(activeSid || (detail && detail.subjectId) || '');
+    const dubs = dubList(detail);
+    let chips = '';
+    if (dubs.length) {
+      chips = dubs.map((dub) => {
+        const label = dubLabel(dub);
+        if (String(dub.subjectId) === sid) {
+          return `<span class="chip active" aria-current="true">${esc(label)}</span>`;
+        }
+        const href = baseHref + '/' + encodeURIComponent(String(dub.subjectId)) + (query || '');
+        return `<a class="chip" href="${href}" data-audio-lang="${esc(label)}">${esc(label)}</a>`;
+      }).join('');
+    } else {
+      const lang = String((detail && detail.language) || '').split(',').map((s) => s.trim()).filter(Boolean)[0];
+      const titleHindi = /\[hindi\]/i.test(String((detail && detail.title) || ''));
+      const label = titleHindi ? 'Hindi' : (lang || '');
+      if (label) chips = `<span class="chip active" aria-current="true">${esc(label)}</span>`;
+    }
+    return chips ? `<div class="audio-chips"><span class="audio-label">Audio</span>${chips}</div>` : '';
   }
 
   function setTitle(text) {
@@ -677,16 +742,7 @@
     const similarQuery = String(title).replace(/\s*\[[^\]]*\]\s*/g, ' ').replace(/\s+/g, ' ').trim() || title;
     const moreLink = `<a class="btn btn-ghost" href="#/search?q=${encodeURIComponent(similarQuery)}">More Like This</a>`;
 
-    const dubs = (Array.isArray(detail.dubs) ? detail.dubs : []).filter((dub) => dub && validSid(dub.subjectId));
-    let audioHtml = '';
-    if (dubs.length > 1) {
-      const chips = dubs.map((dub) => {
-        const text = dub.lanName || dub.lanCode || 'Audio';
-        if (String(dub.subjectId) === sid) return `<span class="chip active" aria-current="true">${esc(text)}</span>`;
-        return `<a class="chip" href="#/detail/${esc(dub.subjectId)}">${esc(text)}</a>`;
-      }).join('');
-      audioHtml = `<div class="audio-chips"><span class="audio-label">Audio</span>${chips}</div>`;
-    }
+    const audioHtml = audioChipsHtml(detail, sid, '#/detail', '');
 
     const staff = (Array.isArray(detail.staffList) ? detail.staffList : [])
       .filter((member) => member && member.name)
@@ -775,7 +831,7 @@
       const detailJson = await api('/api/detail', { id: sid });
       if (!isRoute('detail', 'id', sid)) return;
       const detail = detailJson.data || {};
-      const autoHindi = hindiDubSid(detail);
+      const autoHindi = preferredDubSid(detail);
       if (autoHindi) {
         location.replace('#/detail/' + encodeURIComponent(autoHindi));
         return;
@@ -1054,6 +1110,24 @@
   });
 
   document.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const audioLink = target ? target.closest('[data-audio-lang]') : null;
+    if (audioLink) {
+      setAudioPref(audioLink.dataset.audioLang || '');
+      if (state.currentRoute && state.currentRoute.name === 'watch' && state.watch) {
+        const video = document.getElementById('player');
+        try {
+          sessionStorage.setItem(AUDIO_RESUME_KEY, JSON.stringify({
+            key: audioResumeKey(state.watch.detail && state.watch.detail.title),
+            se: state.watch.se,
+            ep: state.watch.ep,
+            t: video ? (video.currentTime || 0) : 0,
+            play: video ? (!video.paused && !video.ended) : false,
+            at: Date.now(),
+          }));
+        } catch (_) {}
+      }
+    }
     if (!event.target.closest('#search-box')) hideSuggestions();
   });
 
@@ -1288,8 +1362,11 @@
       const label = stream.resolution ? `${stream.resolution}p` : 'Auto';
       return `<button class="quality-btn ${index === w.index ? 'active' : ''}" type="button" data-quality="${index}">${esc(label)}${stream.codecName ? `<span>${esc(stream.codecName)}</span>` : ''}</button>`;
     }).join('');
+    const audioHtml = audioChipsHtml(d, w.sid, '#/watch',
+      '?se=' + encodeURIComponent(w.se) + '&ep=' + encodeURIComponent(w.ep));
     const controlsHtml = `
       <div class="watch-controls">
+        ${audioHtml}
         ${hasStreams
           ? `<div class="quality-row"><span class="control-label">Quality</span><div class="quality-chips" id="quality-chips">${qualityButtons}</div></div><div class="source-info" id="source-info">${streamInfoHtml(w)}</div>`
           : '<div class="source-info"><span>No MP4 source</span></div>'}
@@ -2091,13 +2168,26 @@
       if (seq !== state.watchSeq || !isRoute('watch')) return;
       const detail = detailJson && detailJson.data ? detailJson.data : null;
       if (detail) {
-        const autoHindi = hindiDubSid(detail);
+        const autoHindi = preferredDubSid(detail);
         if (autoHindi && autoHindi !== String(sid)) {
           location.replace('#/watch/' + encodeURIComponent(autoHindi)
             + '?se=' + encodeURIComponent(se) + '&ep=' + encodeURIComponent(ep));
           return;
         }
       }
+      let resumeAt = 0;
+      let resumePlay = false;
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(AUDIO_RESUME_KEY) || 'null');
+        sessionStorage.removeItem(AUDIO_RESUME_KEY);
+        if (saved && Date.now() - Number(saved.at || 0) < 900000
+            && Number(saved.se) === se && Number(saved.ep) === ep
+            && saved.key === audioResumeKey(detail && detail.title)
+            && Number(saved.t) > 1) {
+          resumeAt = Number(saved.t);
+          resumePlay = Boolean(saved.play);
+        }
+      } catch (_) {}
       let seasons = [];
       if (detail && isSeriesDetail(detail)) {
         try {
@@ -2122,8 +2212,8 @@
         data,
         streams,
         index: 0,
-        resumeAt: 0,
-        resumePlay: false,
+        resumeAt,
+        resumePlay,
         captionSeq: 0,
         errorShown: false,
       };
